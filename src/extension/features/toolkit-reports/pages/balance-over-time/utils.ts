@@ -280,6 +280,18 @@ const FREQUENCY_INTERVALS: Record<
 };
 
 /**
+ * Look up how often a schedule repeats. YNAB's live app reports frequencies capitalised
+ * ("Monthly", "EveryOtherWeek", "Never"), while YNAB's public API uses camelCase ("monthly"),
+ * so lower-case the first letter before looking it up. Unknown frequencies are treated as
+ * non-repeating.
+ */
+export const getFrequencyInterval = (frequency: string | null | undefined) => {
+  if (!frequency) return null;
+  const key = frequency.charAt(0).toLowerCase() + frequency.slice(1);
+  return FREQUENCY_INTERVALS[key] ?? null;
+};
+
+/**
  * Expand a single scheduled transaction into every occurrence (UTC time) that falls within
  * `(afterDateUTC, endDate]`, based on its frequency. Non-repeating schedules yield a single
  * occurrence at their date.
@@ -292,10 +304,7 @@ export const expandScheduledTransactionDates = (
   const dates: number[] = [];
   if (!scheduledTransaction.date) return dates;
 
-  const interval =
-    scheduledTransaction.frequency != null
-      ? FREQUENCY_INTERVALS[scheduledTransaction.frequency]
-      : null;
+  const interval = getFrequencyInterval(scheduledTransaction.frequency);
   let occurrence = moment(scheduledTransaction.date.getUTCTime()).utc().startOf('day');
 
   while (occurrence.isSameOrBefore(endDate)) {

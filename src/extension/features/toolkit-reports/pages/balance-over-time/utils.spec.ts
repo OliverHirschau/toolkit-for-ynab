@@ -2,6 +2,7 @@ import moment from 'moment';
 import {
   appendScheduledTransactionsToBalanceMap,
   expandScheduledTransactionDates,
+  getFrequencyInterval,
   Datapoint,
 } from './utils';
 import { YNABTransaction } from 'toolkit/types/ynab/data/transaction';
@@ -43,6 +44,13 @@ describe('balance-over-time projection utils', () => {
         dayUTC('2026-09-01'),
         dayUTC('2026-10-01'),
       ]);
+    });
+
+    it('expands schedules using the capitalised frequencies YNAB reports', () => {
+      // The live app reports e.g. "Monthly" rather than "monthly" (checked Dec 2026).
+      const tx = makeScheduled({ accountId: 'a', date: '2026-07-01', frequency: 'Monthly' });
+      const dates = expandScheduledTransactionDates(tx, dayUTC('2026-06-26'), day('2026-09-15'));
+      expect(dates).toEqual([dayUTC('2026-07-01'), dayUTC('2026-08-01'), dayUTC('2026-09-01')]);
     });
 
     it('excludes occurrences on or before the cutoff date', () => {
@@ -106,6 +114,21 @@ describe('balance-over-time projection utils', () => {
       expect(projected.get('a')!.get(dayUTC('2026-07-01'))!.runningTotal).toBe(110);
       // Account b has no scheduled transactions, so its balance stays flat.
       expect(projected.get('b')!.get(dayUTC('2026-07-01'))!.runningTotal).toBe(50);
+    });
+  });
+  describe('getFrequencyInterval', () => {
+    it('accepts both capitalised and camelCase frequency names', () => {
+      expect(getFrequencyInterval('Monthly')).toEqual({ unit: 'months', amount: 1 });
+      expect(getFrequencyInterval('monthly')).toEqual({ unit: 'months', amount: 1 });
+      expect(getFrequencyInterval('EveryOtherWeek')).toEqual({ unit: 'weeks', amount: 2 });
+      expect(getFrequencyInterval('Every4Weeks')).toEqual({ unit: 'weeks', amount: 4 });
+      expect(getFrequencyInterval('TwiceAYear')).toEqual({ unit: 'months', amount: 6 });
+    });
+
+    it('treats non-repeating and unknown frequencies as one-off', () => {
+      expect(getFrequencyInterval('Never')).toBeNull();
+      expect(getFrequencyInterval(null)).toBeNull();
+      expect(getFrequencyInterval('Fortnightly')).toBeNull();
     });
   });
 });
