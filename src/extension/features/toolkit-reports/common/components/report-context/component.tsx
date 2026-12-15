@@ -7,7 +7,9 @@ export type SelectedReportContextPropType = {
   component: React.ComponentType;
   key: string;
   filterSettings: {
+    disableAccountFilter?: boolean;
     disableCategoryFilter?: boolean;
+    disableDateFilter?: boolean;
     disableTrackingAccounts?: boolean;
     includeTrackingAccounts?: boolean;
   };

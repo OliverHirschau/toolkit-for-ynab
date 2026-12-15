@@ -1,0 +1,105 @@
+.tk-targets {
+  overflow: hidden;
+  font-size: 0.85rem;
+
+  &__month-picker {
+    gap: 0.25rem;
+  }
+
+  &__month-label {
+    min-width: 8.5rem;
+    text-align: center;
+    font-weight: bold;
+  }
+
+  &__download {
+    margin-left: auto;
+  }
+
+  &__summary {
+    padding: 0.5rem;
+    color: var(--labelSecondary);
+  }
+
+  &__table-container {
+    flex: 1;
+    overflow: auto;
+    padding: 0 0.5rem 0.5rem;
+  }
+
+  &__table {
+    border-collapse: collapse;
+    width: 100%;
+
+    th,
+    td {
+      padding: 0.3rem 0.5rem;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--backgroundPrimary);
+      border-bottom: 2px solid var(--separatorStandard);
+    }
+  }
+
+  &__amount,
+  &__progress,
+  th.tk-targets__amount {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__row {
+    border-top: 1px solid var(--separatorStandard);
+
+    .tk-targets__name {
+      padding-left: 1.5rem;
+    }
+
+    &:hover {
+      background-color: var(--backgroundTableRowSelected);
+    }
+
+    &--no-target .tk-targets__type {
+      color: var(--labelSecondary);
+      font-style: italic;
+    }
+  }
+
+  &__group-row,
+  &__total-row {
+    font-weight: bold;
+    background: var(--backgroundSecondary);
+    border-top: 1px solid var(--separatorStandard);
+  }
+
+  &__total-row {
+    border-top: 2px solid var(--separatorStandard);
+  }
+
+  &__amount--underfunded {
+    color: #c77b0b;
+  }
+
+  &__amount--negative {
+    color: #d33c2d;
+  }
+
+  &__badge {
+    margin-left: 0.5rem;
+    padding: 0 0.35rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    border: 1px solid var(--separatorStandard);
+  }
+
+  &__empty {
+    padding: 1rem;
+    text-align: center;
+  }
+}

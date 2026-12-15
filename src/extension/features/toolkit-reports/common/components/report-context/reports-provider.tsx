@@ -7,6 +7,7 @@ import { SpendingByPayee } from 'toolkit/extension/features/toolkit-reports/page
 import { SpendingByCategory } from 'toolkit/extension/features/toolkit-reports/pages/spending-by-category';
 import { IncomeBreakdown } from 'toolkit/extension/features/toolkit-reports/pages/income-breakdown/container';
 import { Forecast } from 'toolkit/extension/features/toolkit-reports/pages/forecast';
+import { Targets } from 'toolkit/extension/features/toolkit-reports/pages/targets';
 import { REPORT_TYPES, ReportKeys } from '../../constants/report-types';
 import { FiltersType, ReportContextProvider, SelectedReportContextPropType } from '.';
 import React, { ComponentType } from 'react';
@@ -102,6 +103,18 @@ const REPORT_COMPONENTS: SelectedReportContextPropType[] = [
       includeTrackingAccounts: true,
     },
     filtersExtraComponent: ForecastHelp,
+  },
+  {
+    component: Targets,
+    key: ReportKeys.Targets,
+    filterSettings: {
+      // Targets are per category for one month (picked inside the report), so only the
+      // category filter applies.
+      disableAccountFilter: true,
+      disableDateFilter: true,
+      disableTrackingAccounts: true,
+      includeTrackingAccounts: false,
+    },
   },
 ];
 
