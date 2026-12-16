@@ -133,6 +133,7 @@ export function getDefaultReportTab(): string {
 export function urlToReportKey(urlPath: string): string | null {
   const urlToKeyMap: Record<string, string> = {
     'net-worth': ReportKeys.NetWorth,
+    'net-worth-forecast': ReportKeys.NetWorthForecast,
     'inflow-outflow': ReportKeys.InflowOutflow,
     'spending-by-category': ReportKeys.SpendingByCategory,
     'spending-by-payee': ReportKeys.SpendingByPayee,

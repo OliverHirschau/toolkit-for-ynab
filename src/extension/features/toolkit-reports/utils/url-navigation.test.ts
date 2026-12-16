@@ -353,6 +353,7 @@ describe('URL Navigation Utilities', () => {
   describe('urlToReportKey', () => {
     it('should convert URL paths to report keys', () => {
       expect(urlToReportKey('net-worth')).toBe(ReportKeys.NetWorth);
+      expect(urlToReportKey('net-worth-forecast')).toBe(ReportKeys.NetWorthForecast);
       expect(urlToReportKey('inflow-outflow')).toBe(ReportKeys.InflowOutflow);
       expect(urlToReportKey('spending-by-category')).toBe(ReportKeys.SpendingByCategory);
       expect(urlToReportKey('spending-by-payee')).toBe(ReportKeys.SpendingByPayee);

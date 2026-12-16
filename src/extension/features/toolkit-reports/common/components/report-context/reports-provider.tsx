@@ -1,5 +1,6 @@
 import { IncomeVsExpense } from 'toolkit/extension/features/toolkit-reports/pages/income-vs-expense';
 import { NetWorth } from 'toolkit/extension/features/toolkit-reports/pages/net-worth';
+import { NetWorthForecast } from 'toolkit/extension/features/toolkit-reports/pages/net-worth-forecast';
 import { InflowOutflow } from 'toolkit/extension/features/toolkit-reports/pages/inflow-outflow';
 import { BalanceOverTime } from 'toolkit/extension/features/toolkit-reports/pages/balance-over-time';
 import { OutflowOverTime } from 'toolkit/extension/features/toolkit-reports/pages/outflow-over-time';
@@ -51,6 +52,16 @@ const REPORT_COMPONENTS: SelectedReportContextPropType[] = [
     key: ReportKeys.NetWorth,
     filterSettings: {
       disableCategoryFilter: true,
+      includeTrackingAccounts: true,
+    },
+  },
+  {
+    component: NetWorthForecast,
+    key: ReportKeys.NetWorthForecast,
+    filterSettings: {
+      disableCategoryFilter: true,
+      // The report picks its own From/Until months, which can be in the future.
+      disableDateFilter: true,
       includeTrackingAccounts: true,
     },
   },

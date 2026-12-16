@@ -22,6 +22,7 @@ The following report tabs are supported with their corresponding URL paths:
 | Report Name          | URL Path               |
 | -------------------- | ---------------------- |
 | Net Worth            | `net-worth`            |
+| Net Worth Forecast   | `net-worth-forecast`   |
 | Inflow/Outflow       | `inflow-outflow`       |
 | Spending By Category | `spending-by-category` |
 | Spending By Payee    | `spending-by-payee`    |

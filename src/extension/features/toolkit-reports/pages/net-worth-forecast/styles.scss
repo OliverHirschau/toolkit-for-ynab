@@ -1,0 +1,31 @@
+.tk-net-worth-forecast {
+  &__control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    select {
+      padding: 0.15rem 0.25rem;
+      border: 1px solid var(--separatorStandard);
+      border-radius: 0.25rem;
+      background: var(--backgroundPrimary);
+      color: var(--labelPrimary);
+    }
+  }
+
+  &__presets {
+    display: flex;
+    gap: 0.25rem;
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+
+  &__note {
+    padding: 0.25rem 0.5rem 0.5rem;
+    font-size: 0.8rem;
+    color: var(--labelSecondary);
+  }
+}
