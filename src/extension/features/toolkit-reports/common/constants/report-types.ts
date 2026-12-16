@@ -9,6 +9,7 @@ export const ReportKeys = {
   OutflowOverTime: 'outflow-over-time',
   Forecast: 'forecast',
   NetWorthForecast: 'net-worth-forecast',
+  Calendar: 'calendar',
 } as const;
 
 export const ReportNames = {
@@ -22,6 +23,7 @@ export const ReportNames = {
   OutflowOverTime: 'Outflow Over Time',
   Forecast: 'Forecast',
   NetWorthForecast: 'Net Worth Forecast',
+  Calendar: 'Calendar',
 } as const;
 
 export const REPORT_TYPES = [
@@ -64,5 +66,9 @@ export const REPORT_TYPES = [
   {
     key: ReportKeys.Forecast,
     name: ReportNames.Forecast,
+  },
+  {
+    key: ReportKeys.Calendar,
+    name: ReportNames.Calendar,
   },
 ];
