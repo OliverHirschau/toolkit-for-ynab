@@ -28,6 +28,10 @@ export const ReportNames = {
 
 export const REPORT_TYPES = [
   {
+    key: ReportKeys.Calendar,
+    name: ReportNames.Calendar,
+  },
+  {
     key: ReportKeys.NetWorth,
     name: ReportNames.NetWorth,
   },
@@ -66,9 +70,5 @@ export const REPORT_TYPES = [
   {
     key: ReportKeys.Forecast,
     name: ReportNames.Forecast,
-  },
-  {
-    key: ReportKeys.Calendar,
-    name: ReportNames.Calendar,
   },
 ];
