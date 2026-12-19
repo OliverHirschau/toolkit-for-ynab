@@ -29,6 +29,7 @@ const STORAGE_KEYS = {
   forecastMonths: 'net-worth-forecast-months',
   fromMonth: 'net-worth-forecast-from',
   method: 'net-worth-forecast-method',
+  showPast: 'net-worth-forecast-show-past',
 };
 
 const CHART_ID = 'tk-net-worth-forecast-chart';
@@ -80,10 +81,16 @@ export const NetWorthForecastComponent = ({
   const [method, setMethod] = React.useState<ForecastMethod>(() =>
     getToolkitStorageKey(STORAGE_KEYS.method, 'scheduled'),
   );
+  const [showPast, setShowPast] = React.useState<boolean>(() =>
+    getToolkitStorageKey(STORAGE_KEYS.showPast, true),
+  );
   const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null);
 
   const forecastEndMonth = clampMonth(addMonths(currentMonth, forecastMonths));
   const fromMonth = clampMonth(storedFromMonth);
+  // With past months hidden, the chart starts at this month: today's balance is the starting
+  // point and everything after it is forecast.
+  const shownFromMonth = showPast ? fromMonth : currentMonth;
 
   const points = React.useMemo(() => {
     if (!filters) return [];
@@ -114,7 +121,7 @@ export const NetWorthForecastComponent = ({
     return buildNetWorthForecast({
       actual,
       scheduled,
-      fromMonth,
+      fromMonth: shownFromMonth,
       currentMonth,
       forecastEndMonth,
       method,
@@ -124,7 +131,7 @@ export const NetWorthForecastComponent = ({
     filters,
     allReportableTransactions,
     allScheduledTransactions,
-    fromMonth,
+    shownFromMonth,
     currentMonth,
     forecastEndMonth,
     method,
@@ -240,10 +247,19 @@ export const NetWorthForecastComponent = ({
     setHoveredIndex(null);
   };
 
+  const chooseShowPast = (show: boolean) => {
+    setShowPast(show);
+    setToolkitStorageKey(STORAGE_KEYS.showPast, show);
+    // A forecast needs an end month after this month; pick a year ahead if it's in the past.
+    if (!show && forecastEndMonth <= currentMonth) chooseUntilMonth(addMonths(currentMonth, 12));
+    setHoveredIndex(null);
+  };
+
   // Every month that can be picked, oldest first.
   const allMonths = Array.from({ length: monthsBetween(firstMonth, lastMonth) + 1 }, (_, index) =>
     addMonths(firstMonth, index),
   );
+  const futureMonths = allMonths.filter((month) => month > currentMonth);
   const monthOptions = (months: string[]) =>
     months.map((month) => (
       <option key={month} value={month}>
@@ -266,6 +282,12 @@ export const NetWorthForecastComponent = ({
             setToolkitStorageKey(STORAGE_KEYS.inverseDebt, e.currentTarget.checked);
           }}
         />
+        <LabeledCheckbox
+          id="tk-net-worth-forecast-show-past"
+          checked={showPast}
+          label="Show past months"
+          onChange={(e) => chooseShowPast(e.currentTarget.checked)}
+        />
         <label className="tk-net-worth-forecast__control">
           Forecast using
           <select
@@ -282,8 +304,13 @@ export const NetWorthForecastComponent = ({
         </label>
         <label className="tk-net-worth-forecast__control">
           From
-          <select value={fromMonth} onChange={(e) => chooseFromMonth(e.currentTarget.value)}>
-            {monthOptions(allMonths)}
+          <select
+            value={shownFromMonth}
+            disabled={!showPast}
+            title={showPast ? undefined : 'Turn on “Show past months” to choose a start month'}
+            onChange={(e) => chooseFromMonth(e.currentTarget.value)}
+          >
+            {monthOptions(showPast ? allMonths : [currentMonth])}
           </select>
         </label>
         <label className="tk-net-worth-forecast__control">
@@ -292,7 +319,7 @@ export const NetWorthForecastComponent = ({
             value={forecastEndMonth}
             onChange={(e) => chooseUntilMonth(e.currentTarget.value)}
           >
-            {monthOptions(allMonths)}
+            {monthOptions(showPast ? allMonths : futureMonths)}
           </select>
         </label>
         <div className="tk-net-worth-forecast__presets">
