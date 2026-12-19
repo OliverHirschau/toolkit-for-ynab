@@ -9,10 +9,12 @@ import { showTransactionModal } from 'toolkit/extension/features/toolkit-reports
 import { ReportContextType } from '../../common/components/report-context';
 import {
   CalendarDay,
+  DailyBalance,
   buildCalendarWeeks,
   formatMonth,
   getEntryAmount,
   getEntryLabel,
+  getDailyBalances,
   getEndOfMonthBalance,
   getGridRange,
   getTodayUTC,
@@ -38,7 +40,7 @@ export const CalendarComponent = ({
   const monthStart = parseMonth(month);
 
   // Recalculate only when the data, filters, month or checkbox actually change.
-  const { weeks, summary, endOfMonth } = useMemo(() => {
+  const { weeks, summary, endOfMonth, dailyBalances } = useMemo(() => {
     const today = getTodayUTC();
     const excludedAccountIds = filters?.accountFilterIds ?? new Set<string>();
     const { start, end } = getGridRange(monthStart, firstDayOfWeek);
@@ -60,6 +62,16 @@ export const CalendarComponent = ({
         excludedAccountIds,
         monthStart,
         today,
+        includeScheduled: showScheduled,
+      }),
+      dailyBalances: getDailyBalances({
+        actualTransactions: allReportableTransactions,
+        scheduledTransactions: allScheduledTransactions,
+        excludedAccountIds,
+        start,
+        end,
+        today,
+        includeScheduled: showScheduled,
       }),
     };
   }, [allReportableTransactions, allScheduledTransactions, filters, month, showScheduled]);
@@ -70,6 +82,18 @@ export const CalendarComponent = ({
       'tk-calendar-report__amount--negative': amount < 0,
       'tk-calendar-report__amount--positive': amount > 0,
     });
+
+  // Hover text for a day's balance: what it is, then each account's balance.
+  const balanceTitle = (balance: DailyBalance) =>
+    [
+      balance.isEstimate
+        ? 'Estimated balance at the end of the day (includes scheduled transactions)'
+        : 'Balance at the end of the day',
+      ...balance.accounts.map(
+        ({ accountName, balance: amount }) =>
+          `${accountName || 'Account'}: ${formatCurrency(amount, false)}`,
+      ),
+    ].join('\n');
 
   // Weekday headers in the order of the user's locale (e.g. Mon..Sun or Sun..Sat).
   const weekdayNames = moment.weekdaysShort();
@@ -140,7 +164,11 @@ export const CalendarComponent = ({
         </div>
         <div
           className="tk-calendar-report__summary-item"
-          title="Combined balance of the selected accounts at the end of the month. Includes scheduled transactions still due by then. Category filters don't apply."
+          title={`Combined balance of the selected accounts at the end of the month. ${
+            showScheduled
+              ? 'Includes scheduled transactions still due by then.'
+              : 'Scheduled transactions are not included.'
+          } Category filters don't apply.`}
         >
           <span className="tk-calendar-report__summary-label">
             {endOfMonth.isProjected
@@ -162,6 +190,7 @@ export const CalendarComponent = ({
 
         {weeks.flat().map((day) => {
           const hasActual = day.entries.some((e) => !e.isScheduled);
+          const balance = dailyBalances.get(day.dateUTC);
           return (
             <div
               key={day.dateUTC}
@@ -185,6 +214,18 @@ export const CalendarComponent = ({
                   </span>
                 )}
               </div>
+              {balance && (
+                <div
+                  className={classnames('tk-calendar-report__day-balance', {
+                    'tk-calendar-report__day-balance--estimate': balance.isEstimate,
+                    'tk-calendar-report__amount--negative': balance.total < 0,
+                  })}
+                  title={balanceTitle(balance)}
+                >
+                  {balance.isEstimate ? '≈ ' : ''}
+                  {formatCurrency(balance.total, false)}
+                </div>
+              )}
               <ul className="tk-calendar-report__entries">
                 {day.entries.map((entry, index) => {
                   const { transaction, isScheduled } = entry;

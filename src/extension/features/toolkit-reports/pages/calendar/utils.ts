@@ -257,8 +257,9 @@ export const summarizeMonth = (
  * The combined balance of the selected accounts at the end of the month.
  *
  * - Real transactions: everything dated on or before the month's last day.
- * - Scheduled transactions (only when the month hasn't finished yet): every occurrence due on or
- *   before the month's last day, including overdue ones that haven't been entered yet.
+ * - Scheduled transactions (only when `includeScheduled` and the month hasn't finished yet): every
+ *   occurrence due on or before the month's last day, including overdue ones not yet entered.
+ *   Matches the last day of `getDailyBalances`.
  *
  * Only the account filter applies: an account balance doesn't depend on categories.
  */
@@ -268,12 +269,14 @@ export const getEndOfMonthBalance = ({
   excludedAccountIds,
   monthStart,
   today,
+  includeScheduled = true,
 }: {
   actualTransactions: YNABTransaction[];
   scheduledTransactions: YNABTransaction[];
   excludedAccountIds: Set<string>;
   monthStart: Moment;
   today: Moment;
+  includeScheduled?: boolean;
 }) => {
   const monthEnd = monthStart.clone().endOf('month').startOf('day');
   const monthEndUTC = monthEnd.valueOf();
@@ -287,7 +290,7 @@ export const getEndOfMonthBalance = ({
     }
   });
 
-  if (isProjected) {
+  if (isProjected && includeScheduled) {
     scheduledTransactions
       // Parent rows carry the full amount and the repeat schedule; children would double count.
       .filter((transaction) => !transaction.isScheduledSubTransaction)
@@ -303,4 +306,122 @@ export const getEndOfMonthBalance = ({
   }
 
   return { balance, isProjected };
+};
+
+export type AccountBalance = {
+  accountId: string;
+  accountName: string;
+  balance: number;
+};
+
+export type DailyBalance = {
+  /** Combined balance of the selected accounts at the end of the day. */
+  total: number;
+  /** The same balance per account, biggest first (accounts at zero are left out). */
+  accounts: AccountBalance[];
+  /** True for today and later when scheduled transactions are counted, i.e. an estimate. */
+  isEstimate: boolean;
+};
+
+/**
+ * The balance of the selected accounts at the end of every day from `start` to `end`.
+ *
+ * - Real transactions count on their own date, for every day.
+ * - Scheduled transactions (when `includeScheduled`) count only for today and later days: each
+ *   occurrence due on or before the day, including overdue ones that haven't been entered yet.
+ *   This matches `getEndOfMonthBalance`.
+ *
+ * Only the account filter applies: an account balance doesn't depend on categories.
+ */
+export const getDailyBalances = ({
+  actualTransactions,
+  scheduledTransactions,
+  excludedAccountIds,
+  start,
+  end,
+  today,
+  includeScheduled,
+}: {
+  actualTransactions: YNABTransaction[];
+  scheduledTransactions: YNABTransaction[];
+  excludedAccountIds: Set<string>;
+  start: Moment;
+  end: Moment;
+  today: Moment;
+  includeScheduled: boolean;
+}) => {
+  const startUTC = toDayKey(start);
+  const endUTC = toDayKey(end);
+  const todayUTC = toDayKey(today);
+
+  const balances = new Map<string, number>();
+  const accountNames = new Map<string, string>();
+  const add = (accountId: string, amount: number) =>
+    balances.set(accountId, (balances.get(accountId) ?? 0) + amount);
+  const rememberName = (transaction: YNABTransaction) => {
+    if (transaction.accountName) accountNames.set(transaction.accountId, transaction.accountName);
+  };
+
+  // Real transactions inside the range, by day; earlier ones go straight into the balances.
+  const actualByDay = new Map<number, YNABTransaction[]>();
+  actualTransactions.forEach((transaction) => {
+    if (!transaction.date || excludedAccountIds.has(transaction.accountId)) return;
+    rememberName(transaction);
+    const dateUTC = toDayKey(moment.utc(transaction.date.getUTCTime()));
+    if (dateUTC < startUTC) {
+      add(transaction.accountId, netAmount(transaction));
+    } else if (dateUTC <= endUTC) {
+      if (!actualByDay.has(dateUTC)) actualByDay.set(dateUTC, []);
+      actualByDay.get(dateUTC)!.push(transaction);
+    }
+  });
+
+  // Every scheduled occurrence up to the end of the range, oldest first.
+  const scheduled: { accountId: string; dateUTC: number; amount: number }[] = [];
+  if (includeScheduled) {
+    scheduledTransactions
+      // Parent rows carry the full amount and the repeat schedule; children would double count.
+      .filter((transaction) => !transaction.isScheduledSubTransaction)
+      .filter((transaction) => !excludedAccountIds.has(transaction.accountId))
+      .forEach((transaction) => {
+        rememberName(transaction);
+        getScheduledOccurrences(transaction, Number.NEGATIVE_INFINITY, end).forEach((dateUTC) => {
+          scheduled.push({
+            accountId: transaction.accountId,
+            dateUTC,
+            amount: netAmount(transaction),
+          });
+        });
+      });
+    scheduled.sort((a, b) => a.dateUTC - b.dateUTC);
+  }
+
+  const result = new Map<number, DailyBalance>();
+  let nextScheduled = 0;
+  for (const day = moment.utc(startUTC); day.valueOf() <= endUTC; day.add(1, 'days')) {
+    const dateUTC = day.valueOf();
+    actualByDay.get(dateUTC)?.forEach((t) => add(t.accountId, netAmount(t)));
+
+    const isEstimate = includeScheduled && dateUTC >= todayUTC;
+    if (isEstimate) {
+      // Add each occurrence once, on the first estimated day on or after its date.
+      while (nextScheduled < scheduled.length && scheduled[nextScheduled].dateUTC <= dateUTC) {
+        add(scheduled[nextScheduled].accountId, scheduled[nextScheduled].amount);
+        nextScheduled += 1;
+      }
+    }
+
+    const accounts: AccountBalance[] = [];
+    let total = 0;
+    balances.forEach((balance, accountId) => {
+      total += balance;
+      if (balance !== 0) {
+        accounts.push({ accountId, accountName: accountNames.get(accountId) ?? '', balance });
+      }
+    });
+    accounts.sort((a, b) => b.balance - a.balance);
+    result.set(dateUTC, { total, accounts, isEstimate });
+  }
+
+  return result;
 };

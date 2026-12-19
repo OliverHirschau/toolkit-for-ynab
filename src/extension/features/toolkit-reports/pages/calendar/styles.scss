@@ -102,6 +102,18 @@
     font-weight: 600;
   }
 
+  // End-of-day balance under the day number; estimates (today onwards) are italic and fainter.
+  &__day-balance {
+    font-size: 0.7rem;
+    color: var(--labelSecondary);
+    white-space: nowrap;
+    margin-bottom: 0.25rem;
+
+    &--estimate {
+      font-style: italic;
+    }
+  }
+
   &__entries {
     list-style: none;
     margin: 0;

@@ -2,6 +2,7 @@ import moment from 'moment';
 import { YNABTransaction } from 'toolkit/types/ynab/data/transaction';
 import {
   buildCalendarWeeks,
+  getDailyBalances,
   getEndOfMonthBalance,
   getEntryLabel,
   getGridRange,
@@ -26,6 +27,7 @@ function makeTransaction(input: {
   parentEntityId?: string;
   subCategoryId?: string | null;
   payeeName?: string;
+  accountName?: string;
 }): YNABTransaction {
   return {
     accountId: input.accountId ?? 'a',
@@ -38,6 +40,7 @@ function makeTransaction(input: {
     parentEntityId: input.parentEntityId,
     subCategoryId: input.subCategoryId ?? null,
     payeeName: input.payeeName ?? '',
+    accountName: input.accountName ?? '',
     date: { getUTCTime: () => dayUTC(input.date) },
   } as unknown as YNABTransaction;
 }
@@ -321,6 +324,114 @@ describe('calendar utils', () => {
       });
       // Weekly: Dec 15, 22, 29 + Jan 5, 12, 19, 26 = 7 x 100, plus the one-off 5000.
       expect(balance).toBe(10000 - 2000 - 700 - 5000);
+    });
+
+    it('leaves scheduled transactions out when they are switched off', () => {
+      const { balance, isProjected } = getEndOfMonthBalance({
+        ...base,
+        monthStart: parseMonth('2027-01'),
+        today: day('2026-12-12'),
+        includeScheduled: false,
+      });
+      expect(balance).toBe(10000 - 2000);
+      expect(isProjected).toBe(true);
+    });
+  });
+
+  describe('getDailyBalances', () => {
+    const base = {
+      excludedAccountIds: new Set<string>(),
+      start: day('2026-12-14'),
+      end: day('2026-12-20'),
+      today: day('2026-12-16'),
+      includeScheduled: true,
+    };
+    const actualTransactions = [
+      makeTransaction({
+        accountId: 'checking',
+        accountName: 'Checking',
+        date: '2026-12-01',
+        inflow: 1000,
+      }),
+      makeTransaction({
+        accountId: 'savings',
+        accountName: 'Savings',
+        date: '2026-12-01',
+        inflow: 5000,
+      }),
+      makeTransaction({ accountId: 'checking', date: '2026-12-15', outflow: 200 }),
+      // Entered with a future date: counts on its own day.
+      makeTransaction({ accountId: 'checking', date: '2026-12-19', outflow: 50 }),
+      makeTransaction({ accountId: 'hidden', date: '2026-12-01', inflow: 99999 }),
+    ];
+    const scheduledTransactions = [
+      // Overdue: counts from today, not on its own (past) day.
+      makeTransaction({ accountId: 'checking', date: '2026-12-10', outflow: 100 }),
+      makeTransaction({
+        accountId: 'checking',
+        date: '2026-12-18',
+        frequency: 'Weekly',
+        inflow: 300,
+      }),
+      // Split child: its amount is already in the parent's.
+      makeTransaction({
+        accountId: 'checking',
+        date: '2026-12-18',
+        outflow: 7,
+        isScheduledSubTransaction: true,
+      }),
+    ];
+    const totals = (result: ReturnType<typeof getDailyBalances>) =>
+      [...result.entries()].map(([dateUTC, b]) => [moment.utc(dateUTC).format('DD'), b.total]);
+
+    it('adds real transactions every day and scheduled ones from today on', () => {
+      const result = getDailyBalances({
+        ...base,
+        actualTransactions,
+        scheduledTransactions,
+        excludedAccountIds: new Set(['hidden']),
+      });
+
+      expect(totals(result)).toEqual([
+        ['14', 6000],
+        ['15', 5800],
+        ['16', 5700], // today: the overdue scheduled outflow
+        ['17', 5700],
+        ['18', 6000], // weekly inflow
+        ['19', 5950], // future-dated real transaction
+        ['20', 5950],
+      ]);
+      expect(result.get(dayUTC('2026-12-15'))!.isEstimate).toBe(false);
+      expect(result.get(dayUTC('2026-12-16'))!.isEstimate).toBe(true);
+    });
+
+    it('lists each account, biggest first', () => {
+      const result = getDailyBalances({
+        ...base,
+        actualTransactions,
+        scheduledTransactions,
+        excludedAccountIds: new Set(['hidden']),
+      });
+
+      expect(result.get(dayUTC('2026-12-20'))!.accounts).toEqual([
+        { accountId: 'savings', accountName: 'Savings', balance: 5000 },
+        { accountId: 'checking', accountName: 'Checking', balance: 950 },
+      ]);
+    });
+
+    it('leaves scheduled transactions out when they are switched off', () => {
+      const result = getDailyBalances({
+        ...base,
+        actualTransactions,
+        scheduledTransactions,
+        excludedAccountIds: new Set(['hidden']),
+        includeScheduled: false,
+      });
+
+      expect(totals(result).map(([, total]) => total)).toEqual([
+        6000, 5800, 5800, 5800, 5800, 5750, 5750,
+      ]);
+      expect([...result.values()].some((b) => b.isEstimate)).toBe(false);
     });
   });
 });
